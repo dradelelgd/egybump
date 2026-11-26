@@ -2,7 +2,7 @@
 <html lang="ar" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1c1f24">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -10,15 +10,16 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-/* رصد المطبات — نسخة 1.2 */
-:root{--asphalt:#1c1f24;--ink:#f4f4f2;--yellow:#ffc928;--red:#e5483b;--orange:#f08a24;--grey:#9aa0a6;--blue:#2f80ed;--purple:#a76bff;--ctl:150px;--bar:64px}
+/* رصد المطبات — نسخة 1.3 */
+:root{--asphalt:#1c1f24;--ink:#f4f4f2;--yellow:#ffc928;--red:#e5483b;--orange:#f08a24;--grey:#9aa0a6;--blue:#2f80ed;--purple:#a76bff;--green:#3ccf6e;--ctl:150px;--bar:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--asphalt);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;overflow:hidden}
 #map{position:absolute;inset:0;bottom:calc(var(--ctl) + var(--bar));z-index:1}
 header{position:absolute;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(var(--asphalt) 60%,transparent)}
-header h1{font-size:18px;margin:0;font-weight:900}
-header .ver{font-size:12px;background:var(--yellow);color:#111;border-radius:6px;padding:1px 7px;font-weight:700}
-#status{margin-inline-start:auto;font-size:12px;text-align:left;line-height:1.35;color:#d6d6d6}
+header h1{font-size:17px;margin:0;font-weight:900;white-space:nowrap}
+header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow);color:#111;border-radius:6px;padding:1px 7px;font-weight:700}
+#btnSet{flex:none;border:0;background:#2a2e35;color:#fff;width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer}
+#status{margin-inline-start:auto;min-width:0;font-size:11px;text-align:left;line-height:1.35;color:#d6d6d6}
 #status b{font-weight:700}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:4px;vertical-align:middle}
 #sbar{overflow:hidden;position:absolute;left:0;right:0;bottom:var(--ctl);height:var(--bar);z-index:10;background:#24282e;display:flex;align-items:center;gap:8px;padding:6px 10px}
@@ -43,29 +44,38 @@ header .ver{font-size:12px;background:var(--yellow);color:#111;border-radius:6px
 #toast.show{display:flex}
 #toast span{flex:1}
 #toast button{border:0;background:var(--asphalt);color:#fff;border-radius:8px;padding:8px 14px;font:700 15px Cairo,Tahoma,sans-serif;cursor:pointer}
-#sheet{position:absolute;z-index:30;inset:auto 0 0 0;background:#2a2e35;border-radius:18px 18px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));display:none}
-#sheet.show{display:block}
-#sheet p{margin:0 0 12px;font-weight:700;font-size:16px}
-#sheet .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-#sheet button{border:0;border-radius:12px;min-height:52px;font:700 17px Cairo,Tahoma,sans-serif;cursor:pointer}
+.sheet{position:absolute;z-index:30;inset:auto 0 0 0;background:#2a2e35;border-radius:18px 18px 0 0;padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom));display:none;max-height:85%;overflow:auto}
+.sheet.show{display:block}
+.sheet p{margin:0 0 12px;font-weight:700;font-size:16px}
+.sheet .row{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.sheet button{border:0;border-radius:12px;min-height:48px;font:700 16px Cairo,Tahoma,sans-serif;cursor:pointer}
+#setSheet h2{margin:0 0 10px;font-size:20px}
+#setSheet .box{background:#1f2328;border-radius:12px;padding:12px;margin-bottom:10px;font-size:14px;line-height:1.6}
+#setSheet code{display:block;direction:ltr;text-align:left;background:#111;border-radius:8px;padding:8px;margin:6px 0;font-size:13px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+#setSheet .wide{width:100%;margin-top:6px;background:var(--yellow);color:#111}
+#setSheet .close{width:100%;background:#555;color:#fff}
 .leaflet-popup-content{font-family:Cairo,Tahoma,sans-serif;direction:rtl;text-align:right;font-size:14px;margin:10px 12px}
+.pbtns{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pbtns button{border:0;border-radius:8px;padding:6px 10px;font:700 13px Cairo,Tahoma,sans-serif;cursor:pointer;color:#111}
+.pb-ok{background:#bfeccc}.pb-hide{background:#ffe08a}.pb-del{background:#ffb4ab}
 </style>
 </head>
 <body>
 <header>
-  <h1>رصد المطبات</h1><span class="ver">نسخة 1.2</span>
+  <button id="btnSet" title="الإعدادات">⚙️</button>
+  <h1>رصد المطبات</h1><span class="ver">نسخة 1.3</span>
   <div id="status"><div id="stConn"></div><div id="stGps">⏳ بيدوّر على الـ GPS…</div></div>
 </header>
 <div id="map"></div>
 <button id="btnLocate" class="fl on" title="تتبّع موقعي">◎</button>
 <div id="legend" class="fl">
-  <div><span class="dot" style="background:var(--grey)"></span>محتمل (1)</div>
-  <div><span class="dot" style="background:var(--orange)"></span>متأكد جزئياً (2)</div>
-  <div><span class="dot" style="background:var(--red)"></span>مؤكد (3+)</div>
-  <div><span class="dot" style="background:transparent;border:2px solid var(--purple)"></span>رصد الحساس (تجريبي)</div>
+  <div><span class="dot" style="background:var(--grey)"></span>محتمل</div>
+  <div><span class="dot" style="background:var(--orange)"></span>متأكد جزئياً</div>
+  <div><span class="dot" style="background:var(--red)"></span>مؤكد</div>
+  <div><span class="dot" style="background:transparent;border:2px solid var(--purple)"></span>مشتبه (الحساس)</div>
 </div>
 <div id="toast" class="fl"><span id="toastMsg"></span><button id="toastUndo">تراجع</button></div>
-<div id="sheet">
+<div id="sheet" class="sheet">
   <p>تضيف إيه في النقطة اللي دوست عليها؟</p>
   <div class="row">
     <button id="shBump" style="background:var(--yellow)">مطب</button>
@@ -73,8 +83,16 @@ header .ver{font-size:12px;background:var(--yellow);color:#111;border-radius:6px
     <button id="shCancel" style="background:#555;color:#fff">إلغاء</button>
   </div>
 </div>
+<div id="setSheet" class="sheet">
+  <h2>الإعدادات</h2>
+  <div class="box"><b>رقم جهازك</b> (ابعته لصاحب البرنامج لو هتبقى مراجع):<code id="myId">…</code>
+    <button id="btnCopyId" class="wide">نسخ الرقم</button></div>
+  <div class="box"><b>صلاحيتك:</b> <span id="myRole">…</span></div>
+  <div class="box" style="font-size:13px;color:#cfcfcf">نسخة البرنامج: <span id="myVer"></span><br>المراجعين الموثوقين بس يقدروا يشيلوا مطب أو يعلّموه "مش مهم"، ويشوفوا رصد الحساس المشتبه.</div>
+  <button id="btnSetClose" class="close">قفل</button>
+</div>
 <div id="sbar">
-  <button id="btnSensors">📳 تشغيل الحساسات وتسجيل الرحلة</button>
+  <button id="btnSensors">📳 تشغيل الحساسات (رصد تلقائي + تسجيل)</button>
   <div id="live">
     <canvas id="spark"></canvas>
     <div id="sinfo"></div>
@@ -93,8 +111,8 @@ if (!window.L) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr
 </script>
 <script type="module">
 // =====================================================================
-//  رصد المطبات — نسخة 1.2
-//  الجديد: الحساسات + تسجيل الرحلة + ضبط مكان المطب بالحساس + تكبير حسب السرعة
+//  رصد المطبات — نسخة 1.3
+//  الجديد: رصد تلقائي محسّن + مشتبه/مؤكد + الجيروسكوب + المراجعين الموثوقين + الحماية
 // =====================================================================
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBX1_wp82OjdfEV1J0G4QQ3sWzAibbgOtw",
@@ -105,21 +123,22 @@ const FIREBASE_CONFIG = {
   appId: "1:74373336687:web:cfa24a104d2af31358479a"
 };
 
-const VERSION = '1.2';
-const MERGE_METERS = 20;       // إدخال في حدود 20 متر من مطب موجود = تأكيد له
+const VERSION = '1.3';
+const MERGE_METERS = 20;        // أي حاجة في حدود 20 متر = نفس المطب
 const LOCAL_KEY = 'bumps_v1';
-const TYPES = { bump: 'مطب', hole: 'حفرة' };
-// الحساس (أرقام مبدئية — هتتظبط من بيانات الرحلات الحقيقية)
-const SPIKE = 3.5;             // م/ث² — خبطة رأسية أكبر من كده = رصد محتمل
-const LOOK_BACK = 6000;        // لما تدوس، بندوّر على الخبطة في آخر 6 ثواني
-const LOOK_AHEAD = 1500;       // وثانية ونص بعد الدوسة (لو دوست قبل المطب بشوية)
-const MIN_KMH = 8;             // تحت السرعة دي مفيش رصد تلقائي (العربية واقفة)
+const TYPES = { bump: 'مطب', hole: 'حفرة', auto: 'مطب/حفرة (رصد تلقائي)' };
+// الرصد التلقائي — الأرقام دي طالعة من تحليل رحلتين حقيقيتين (صاد 17 من 18 مطب)
+const PTP_BASE = 3, PTP_PER_KMH = 0.03;  // الخبطة (من أعلى لأوطى) لازم تعدّي 3 + 0.03 × السرعة
+const PTP_VS_RMS = 6;                    // ولازم تبقى أقوى 6 مرات من الرعشة العادية في الـ 5 ثواني اللي قبلها
+const MIN_KMH = 8;                       // تحت السرعة دي مفيش رصد تلقائي
+const LOOK_BACK = 6000, LOOK_AHEAD = 1500;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const T0 = performance.now();
-const now = () => performance.now() - T0;   // وقت بالمللي ثانية من فتح البرنامج
+const now = () => performance.now() - T0;
+const rid = () => Math.random().toString(36).slice(2, 10);
 
 function meters(a, b) {
   const R = 6371000, r = Math.PI / 180;
@@ -132,112 +151,155 @@ function meters(a, b) {
 const map = L.map('map', { zoomControl: false }).setView([26.5, 35], 5);
 L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
 
-let bumps = new Map();
-const markers = new Map();
+let bumps = new Map(), suspects = new Map();
+const markers = new Map(), susMarkers = new Map();
+const conf = b => (b.count || 1) + Math.floor((b.autoHits || 0) / 2);     // درجة الثقة
 const colorFor = c => c >= 3 ? '#e5483b' : c === 2 ? '#f08a24' : '#9aa0a6';
 
-function render() {
-  for (const [id, m] of markers) if (!bumps.has(id)) { map.removeLayer(m); markers.delete(id); }
-  for (const b of bumps.values()) {
-    const src = b.source === 'manual+sensor' ? '<br><small>المكان متظبط بالحساس ✔</small>' : '';
-    const html = `<b>${esc(TYPES[b.type] || 'مطب')}</b><br>عدد التأكيدات: ${esc(b.count)}${src}<br>` +
-      `<small>أول تسجيل: ${esc(new Date(b.ts).toLocaleString('ar-EG'))}</small>`;
-    let m = markers.get(b.id);
-    if (!m) { m = L.circleMarker([b.lat, b.lng], { radius: 10, weight: 3, color: '#111', fillOpacity: .95 }).addTo(map); markers.set(b.id, m); }
-    m.setLatLng([b.lat, b.lng]);
-    m.setStyle({ fillColor: colorFor(b.count), dashArray: b.type === 'hole' ? '4 3' : null });
-    m.bindPopup(html);
-  }
-}
-
-// ---------- التخزين ----------
-function findNear(p) {
-  let best = null, bestD = Infinity;
-  for (const b of bumps.values()) {
-    if (b.type !== p.type) continue;
-    const d = meters(b, p);
-    if (d < bestD) { bestD = d; best = b; }
-  }
-  return bestD <= MERGE_METERS ? best : null;
-}
-
-const localStore = {
-  name: 'local',
-  async start() {
-    try { bumps = new Map(JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]').map(b => [b.id, b])); } catch { bumps = new Map(); }
-    render();
-  },
-  save() { try { localStorage.setItem(LOCAL_KEY, JSON.stringify([...bumps.values()])); } catch {} },
-  async add(p) {
-    const near = findNear(p);
-    if (near) { near.count++; this.save(); render(); return { kind: 'confirm', id: near.id }; }
-    const id = 'l' + Date.now() + Math.random().toString(36).slice(2, 6);
-    bumps.set(id, { id, ...p, count: 1, ts: Date.now() }); this.save(); render();
-    return { kind: 'new', id };
-  },
-  async undo(r) {
-    const b = bumps.get(r.id); if (!b) return;
-    if (r.kind === 'new') bumps.delete(r.id); else b.count = Math.max(1, b.count - 1);
-    this.save(); render();
-  }
-};
-
-async function makeFirebaseStore(cfg) {
-  const V = '10.12.2';
-  const { initializeApp } = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`);
-  const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
-  const db = fs.getFirestore(initializeApp(cfg));
-  const col = fs.collection(db, 'bumps');
+// ---------- طبقة البيانات (Firebase أو محلي) ----------
+// كل الطبقات ليها نفس الأوامر، والبرنامج ميعرفش هو شغال على أنهي واحدة
+function makeLocalStore() {
+  let data = { bumps: [], suspects: [] };
+  try { const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); data = Array.isArray(raw) ? { bumps: raw, suspects: [] } : raw; } catch {}
+  const save = () => { try { localStorage.setItem(LOCAL_KEY, JSON.stringify(data)); } catch {} };
+  let cb = () => {};
+  const emit = () => { save(); cb(new Map(data.bumps.map(b => [b.id, b])), new Map(data.suspects.map(s => [s.id, s]))); };
+  const B = id => data.bumps.find(b => b.id === id), S = id => data.suspects.find(s => s.id === id);
   return {
-    name: 'firebase',
-    async start() {
-      fs.onSnapshot(col, snap => {
-        const next = new Map();
-        snap.forEach(d => {
-          const x = d.data();
-          if (typeof x.lat === 'number' && typeof x.lng === 'number')
-            next.set(d.id, { id: d.id, lat: x.lat, lng: x.lng, type: x.type === 'hole' ? 'hole' : 'bump',
-              count: Number(x.count) || 1, ts: Number(x.ts) || Date.now(), source: String(x.source || 'manual') });
-        });
-        bumps = next; render(); setConn(true);
-      }, err => { console.error(err); setConn(false, 'مشكلة في الاتصال بالسيرفر'); });
-    },
-    async add(p) {
-      // من غير await: بيتسجّل فوراً حتى لو النت ضعيف، ويتبعت أول ما يرجع
-      const near = findNear(p);
-      if (near) { fs.updateDoc(fs.doc(db, 'bumps', near.id), { count: fs.increment(1) }).catch(console.error); return { kind: 'confirm', id: near.id }; }
-      const ref = fs.doc(col);
-      fs.setDoc(ref, { lat: p.lat, lng: p.lng, type: p.type, count: 1, ts: Date.now(),
-        source: p.source || 'manual', kmh: p.kmh ?? null, ver: VERSION }).catch(console.error);
-      return { kind: 'new', id: ref.id };
-    },
-    async undo(r) {
-      const ref = fs.doc(db, 'bumps', r.id);
-      (r.kind === 'new' ? fs.deleteDoc(ref) : fs.updateDoc(ref, { count: fs.increment(-1) })).catch(console.error);
-    }
+    name: 'local', uid: 'local-' + rid(), trusted: true,
+    async start(onData) { cb = onData; emit(); },
+    async addBump(p) { const id = 'l' + rid(); data.bumps.push({ id, ...p, ts: Date.now() }); emit(); return id; },
+    async incCount(id, d) { const b = B(id); if (b) { b.count = Math.max(1, (b.count || 1) + d); emit(); } },
+    async incAuto(id) { const b = B(id); if (b) { b.autoHits = (b.autoHits || 0) + 1; emit(); } },
+    async addSuspect(s) { data.suspects.push({ id: 's' + rid(), ...s, ts: Date.now() }); emit(); },
+    async promote(id) { const s = S(id); if (s) { s.promoted = true; emit(); } },
+    async setHidden(id, v) { const b = B(id); if (b) { b.hidden = v; emit(); } },
+    async delBump(id) { data.bumps = data.bumps.filter(b => b.id !== id); emit(); },
+    async delSuspect(id) { data.suspects = data.suspects.filter(s => s.id !== id); emit(); }
   };
 }
 
-function setConn(ok, msg) {
-  $('stConn').innerHTML = store.name === 'local'
-    ? '<span class="dot" style="background:var(--yellow)"></span>وضع تجريبي (على الموبايل ده بس)'
-    : ok ? '<span class="dot" style="background:#3ccf6e"></span><b>متصل</b> — خريطة مشتركة'
-         : `<span class="dot" style="background:var(--red)"></span>${esc(msg || 'غير متصل')}`;
+async function makeFirebaseStore(cfg) {
+  const V = '10.12.2', base = `https://www.gstatic.com/firebasejs/${V}/`;
+  const { initializeApp } = await import(base + 'firebase-app.js');
+  const A = await import(base + 'firebase-auth.js');
+  const fs = await import(base + 'firebase-firestore.js');
+  const app = initializeApp(cfg), db = fs.getFirestore(app), auth = A.getAuth(app);
+  // دخول مجهول أوتوماتيك: كل جهاز بياخد رقم خاص بيه من غير أي تسجيل
+  const user = await new Promise((res, rej) => {
+    const off = A.onAuthStateChanged(auth, u => { if (u) { off(); res(u); } });
+    A.signInAnonymously(auth).catch(e => { off(); rej(e); });
+  });
+  let trusted = false;
+  try { trusted = (await fs.getDoc(fs.doc(db, 'trusted', user.uid))).exists(); } catch (e) { console.warn(e); }
+  const bcol = fs.collection(db, 'bumps'), scol = fs.collection(db, 'suspects');
+  const fire = pr => pr.catch(e => { console.error(e); toast('السيرفر رفض العملية دي', false); });
+  return {
+    name: 'firebase', uid: user.uid, trusted,
+    async start(onData) {
+      let b = new Map(), s = new Map();
+      fs.onSnapshot(bcol, snap => {
+        b = new Map();
+        snap.forEach(d => { const x = d.data(); if (typeof x.lat === 'number' && typeof x.lng === 'number') b.set(d.id, { id: d.id, ...x }); });
+        onData(b, s); setConn(true);
+      }, err => { console.error(err); setConn(false, 'مشكلة في الاتصال بالسيرفر'); });
+      fs.onSnapshot(scol, snap => {
+        s = new Map();
+        snap.forEach(d => { const x = d.data(); if (typeof x.lat === 'number' && typeof x.lng === 'number') s.set(d.id, { id: d.id, ...x }); });
+        onData(b, s);
+      }, err => console.error(err));
+    },
+    // من غير await: بيتسجّل فوراً حتى لو النت ضعيف، ويتبعت أول ما يرجع
+    async addBump(p) { const ref = fs.doc(bcol); fire(fs.setDoc(ref, { ...p, uid: user.uid, ts: Date.now(), ver: VERSION })); return ref.id; },
+    async incCount(id, d) { fire(fs.updateDoc(fs.doc(db, 'bumps', id), { count: fs.increment(d) })); },
+    async incAuto(id) { fire(fs.updateDoc(fs.doc(db, 'bumps', id), { autoHits: fs.increment(1) })); },
+    async addSuspect(s) { fire(fs.setDoc(fs.doc(scol), { ...s, uid: user.uid, ts: Date.now(), promoted: false, ver: VERSION })); },
+    async promote(id) { fire(fs.updateDoc(fs.doc(db, 'suspects', id), { promoted: true })); },
+    async setHidden(id, v) { fire(fs.updateDoc(fs.doc(db, 'bumps', id), { hidden: v })); },
+    async delBump(id) { fire(fs.deleteDoc(fs.doc(db, 'bumps', id))); },
+    async delSuspect(id) { fire(fs.deleteDoc(fs.doc(db, 'suspects', id))); }
+  };
 }
 
-let store = localStore;
-if (FIREBASE_CONFIG) { try { store = await makeFirebaseStore(FIREBASE_CONFIG); } catch (e) { console.error(e); store = localStore; } }
+let store, connNote = '';
+function setConn(ok, msg) {
+  $('stConn').innerHTML = store.name === 'local'
+    ? `<span class="dot" style="background:var(--yellow)"></span>وضع تجريبي (على الموبايل ده بس)${connNote ? ' — ' + esc(connNote) : ''}`
+    : ok ? `<span class="dot" style="background:var(--green)"></span><b>متصل</b> — خريطة مشتركة${store.trusted ? ' · مراجع ✔' : ''}`
+         : `<span class="dot" style="background:var(--red)"></span>${esc(msg || 'غير متصل')}`;
+}
+try { store = await makeFirebaseStore(FIREBASE_CONFIG); }
+catch (e) {
+  console.error(e);
+  connNote = /operation-not-allowed|admin-restricted/.test(String(e.code || e.message)) ? 'لازم تفعّل Anonymous في Firebase' : 'السيرفر مش متاح';
+  store = makeLocalStore();
+}
 setConn(false, 'بيتصل…');
-await store.start();
+
+// ---------- الرسم على الخريطة ----------
+const myConfirms = new Set(JSON.parse(localStorage.getItem('myConfirms') || '[]'));
+function bumpPopup(b) {
+  const c = conf(b);
+  const src = b.source === 'manual+sensor' ? '<br><small>المكان متظبط بالحساس ✔</small>' : b.source === 'auto' ? '<br><small>اترصد أوتوماتيك من أكتر من رحلة</small>' : '';
+  const sp = b.kmh ? `<br><small>اتاخد على ${esc(Math.round(b.kmh))} كم/س${b.ptp ? ' · قوة ' + esc(Number(b.ptp).toFixed(1)) : ''}</small>` : '';
+  let btns = myConfirms.has(b.id) ? '<small>✔ انت أكدته قبل كده</small>' : `<button class="pb-ok" data-act="ok" data-id="${esc(b.id)}">موجود ✔</button>`;
+  if (store.trusted) btns += `<button class="pb-hide" data-act="hide" data-id="${esc(b.id)}">${b.hidden ? 'رجّعه' : 'مش مهم'}</button><button class="pb-del" data-act="del" data-id="${esc(b.id)}">حذف</button>`;
+  return `<b>${esc(TYPES[b.type] || 'مطب')}</b>${b.hidden ? ' <small>(مخفي: مش مهم)</small>' : ''}<br>التأكيدات: ${esc(b.count || 1)} يدوي` +
+    `${b.autoHits ? ' + ' + esc(b.autoHits) + ' حساس' : ''} — الثقة ${esc(c)}${src}${sp}<br><small>أول تسجيل: ${esc(new Date(b.ts || Date.now()).toLocaleString('ar-EG'))}</small><div class="pbtns">${btns}</div>`;
+}
+function render() {
+  const visible = b => !b.hidden || store.trusted;
+  for (const [id, m] of markers) if (!bumps.has(id) || !visible(bumps.get(id))) { map.removeLayer(m); markers.delete(id); }
+  for (const b of bumps.values()) {
+    if (!visible(b)) continue;
+    let m = markers.get(b.id);
+    if (!m) { m = L.circleMarker([b.lat, b.lng], { radius: 10, weight: 3, color: '#111' }).addTo(map); markers.set(b.id, m); m.bindPopup(''); }
+    m.setLatLng([b.lat, b.lng]);
+    m.setStyle({ fillColor: colorFor(conf(b)), fillOpacity: b.hidden ? .3 : .95, dashArray: b.type === 'hole' ? '4 3' : null });
+    m.setPopupContent(bumpPopup(b));
+  }
+  // المشتبه: بيظهر للمراجعين بس (الناس العادية بتشوف رصد رحلتها هي بس)
+  for (const [id, m] of susMarkers) if (!suspects.has(id) || suspects.get(id).promoted || !store.trusted) { map.removeLayer(m); susMarkers.delete(id); }
+  if (store.trusted) for (const s of suspects.values()) {
+    if (s.promoted || susMarkers.has(s.id)) continue;
+    const m = L.circleMarker([s.lat, s.lng], { radius: 7, weight: 3, color: '#a76bff', fill: false }).addTo(map);
+    m.bindPopup(`<b>مشتبه (رصد الحساس)</b><br>القوة ${esc(Number(s.ptp || 0).toFixed(1))} على ${esc(Math.round(s.kmh || 0))} كم/س<br><small>${esc(new Date(s.ts || Date.now()).toLocaleString('ar-EG'))}</small>` +
+      `<div class="pbtns"><button class="pb-ok" data-act="sok" data-id="${esc(s.id)}">ده مطب فعلاً</button><button class="pb-del" data-act="sdel" data-id="${esc(s.id)}">مش مطب</button></div>`);
+    susMarkers.set(s.id, m);
+  }
+}
+await store.start((b, s) => { bumps = b; suspects = s; render(); });
 if (store.name === 'local') setConn(true);
 
-// ---------- الـ GPS + السرعة + التكبير التلقائي ----------
+// أزرار جوا الـ popup
+map.on('popupopen', e => {
+  e.popup.getElement().querySelectorAll('button[data-act]').forEach(btn => btn.onclick = async () => {
+    const id = btn.dataset.id, act = btn.dataset.act; map.closePopup();
+    if (act === 'ok') { myConfirms.add(id); try { localStorage.setItem('myConfirms', JSON.stringify([...myConfirms])); } catch {} await store.incCount(id, 1); toast('شكراً، اتأكد ✔', false); }
+    if (act === 'hide') { const b = bumps.get(id), wasHidden = !!(b && b.hidden); await store.setHidden(id, !wasHidden); toast(wasHidden ? 'رجع يظهر للناس' : 'اتعلّم "مش مهم" ومش هيظهر للناس', false); }
+    if (act === 'del') { await store.delBump(id); toast('اتحذف', false); }
+    if (act === 'sok') { const s = suspects.get(id); if (s) { await store.addBump({ lat: s.lat, lng: s.lng, type: 'auto', count: 1, autoHits: 1, source: 'review', kmh: s.kmh || null, ptp: s.ptp || null }); await store.promote(id); toast('اتحول لمطب ✔', false); } }
+    if (act === 'sdel') { await store.delSuspect(id); toast('اتشال', false); }
+  });
+});
+
+// ---------- الإعدادات ----------
+$('btnSet').onclick = () => {
+  $('myId').textContent = store.uid; $('myVer').textContent = VERSION;
+  $('myRole').textContent = store.name === 'local' ? 'وضع تجريبي' : store.trusted ? 'مراجع موثوق ✔' : 'مستخدم عادي';
+  $('setSheet').classList.add('show');
+};
+$('btnSetClose').onclick = () => $('setSheet').classList.remove('show');
+$('btnCopyId').onclick = async () => {
+  try { await navigator.clipboard.writeText(store.uid); toast('الرقم اتنسخ ✔', false); }
+  catch { const r = document.createRange(); r.selectNodeContents($('myId')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('الرقم متحدد، انسخه يدوي', false); }
+};
+
+// ---------- الـ GPS + السرعة + التكبير ----------
 let me = null, follow = true, autoMove = false;
-const hist = [];   // آخر دقيقة من المواقع: {t,lat,lng,kmh}
+const hist = [];
 const meDot = L.circleMarker([0, 0], { radius: 8, color: '#fff', weight: 3, fillColor: '#2f80ed', fillOpacity: 1 });
 const meAcc = L.circle([0, 0], { radius: 1, color: '#2f80ed', weight: 1, fillOpacity: .12 });
-
-// كل ما تبقى أسرع الخريطة تبعد شوية عشان تشوف قدامك، ولو بطيء تقرّب على الطريق
 const zoomFor = kmh => kmh < 15 ? 19 : kmh < 45 ? 18 : kmh < 80 ? 17 : 16;
 
 function onPos(pos) {
@@ -246,11 +308,10 @@ function onPos(pos) {
   const prev = hist[hist.length - 1];
   if (kmh == null && prev && t - prev.t > 500) kmh = meters(prev, { lat: c.latitude, lng: c.longitude }) / ((t - prev.t) / 1000) * 3.6;
   kmh = kmh == null ? 0 : kmh;
-  me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, kmh, heading: c.heading };
+  me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, kmh };
   hist.push({ t, lat: me.lat, lng: me.lng, kmh });
   while (hist.length && t - hist[0].t > 60000) hist.shift();
   if (rec.on) rec.log.push(`G,${t | 0},${me.lat.toFixed(6)},${me.lng.toFixed(6)},${Math.round(me.acc)},${kmh.toFixed(1)},${c.heading == null ? '' : Math.round(c.heading)}`);
-
   meDot.setLatLng(me).addTo(map); meAcc.setLatLng(me).setRadius(me.acc).addTo(map);
   if (follow) {
     autoMove = true;
@@ -258,24 +319,19 @@ function onPos(pos) {
     map.setView(me, first ? Math.max(z, 17) : z, { animate: !first });
     setTimeout(() => autoMove = false, 400);
   }
-  const warn = me.acc > 40 ? ' ⚠️ ضعيف' : '';
-  $('stGps').textContent = `📍 دقة ${Math.round(me.acc)} م${warn} · ${Math.round(kmh)} كم/س`;
+  $('stGps').textContent = `📍 دقة ${Math.round(me.acc)} م${me.acc > 40 ? ' ⚠️ ضعيف' : ''} · ${Math.round(kmh)} كم/س`;
   $('btnBump').disabled = $('btnHole').disabled = false;
 }
 function onPosErr(e) { $('stGps').textContent = e.code === 1 ? '❌ لازم تسمح للبرنامج بالموقع' : '❌ الـ GPS مش شغال'; }
 if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
 else onPosErr({ code: 0 });
 
-// مكانك في لحظة معينة (بنحسبه من المواقع اللي قبلها وبعدها)
 function posAt(t) {
   if (!hist.length) return me ? { lat: me.lat, lng: me.lng, kmh: me.kmh } : null;
   if (t <= hist[0].t) return { ...hist[0] };
   for (let i = hist.length - 1; i > 0; i--) {
     const a = hist[i - 1], b = hist[i];
-    if (t >= a.t && t <= b.t) {
-      const f = (t - a.t) / (b.t - a.t || 1);
-      return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, kmh: a.kmh + (b.kmh - a.kmh) * f };
-    }
+    if (t >= a.t && t <= b.t) { const f = (t - a.t) / (b.t - a.t || 1); return { lat: a.lat + (b.lat - a.lat) * f, lng: a.lng + (b.lng - a.lng) * f, kmh: a.kmh + (b.kmh - a.kmh) * f }; }
   }
   return { ...hist[hist.length - 1] };
 }
@@ -286,17 +342,16 @@ map.getContainer().addEventListener('touchstart', e => { if (e.touches.length > 
 map.getContainer().addEventListener('wheel', stopFollow, { passive: true });
 $('btnLocate').onclick = () => { follow = true; $('btnLocate').classList.add('on'); if (me) map.setView(me, zoomFor(me.kmh)); };
 
-// ---------- إبقاء الشاشة منوّرة ----------
 let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch {} }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') keepAwake(); });
 document.addEventListener('click', keepAwake, { once: true });
 
 // ---------- الحساسات ----------
-// بنحسب اتجاه الجاذبية باستمرار، فنعرف "فوق وتحت" مهما كان الموبايل متركّب إزاي.
-// av = الخبطة الرأسية (المطب) ، ah = الحركة الأفقية (فرملة/تسارع/لف)
-const rec = { on: false, start: 0, log: [], recent: [], g: null, presses: 0, dets: 0, lastDet: -1e9, startDate: null };
+// av = الخبطة الرأسية ، ah = فرملة/تسارع ، tilt = ميلان العربية (قدام/ورا أو يمين/شمال) ، yaw = لف الدركسيون
+const rec = { on: false, start: 0, log: [], recent: [], g: null, presses: 0, dets: 0, lastDet: -1e9, startDate: null, trip: rid(), autoDone: new Set() };
 const candLayer = L.layerGroup().addTo(map);
+let gyro = [0, 0, 0];
 
 function onMotion(e) {
   const a = e.accelerationIncludingGravity;
@@ -308,53 +363,89 @@ function onMotion(e) {
   const lin = v.map((x, i) => x - rec.g[i]);
   const av = lin[0] * u[0] + lin[1] * u[1] + lin[2] * u[2];
   const ah = Math.hypot(lin[0] - av * u[0], lin[1] - av * u[1], lin[2] - av * u[2]);
-  rec.recent.push({ t, av, ah });
+  const r = e.rotationRate; if (r && r.beta != null) gyro = [r.beta, r.gamma, r.alpha];   // درجة/ثانية حوالين x,y,z
+  const yaw = gyro[0] * u[0] + gyro[1] * u[1] + gyro[2] * u[2];
+  const tilt = Math.hypot(gyro[0] - yaw * u[0], gyro[1] - yaw * u[1], gyro[2] - yaw * u[2]);
+  rec.recent.push({ t, av, tilt });
   if (rec.recent.length > 1200) rec.recent.splice(0, 200);
-  rec.log.push(`M,${t | 0},${av.toFixed(2)},${ah.toFixed(2)}`);
-  detect(t, av);
+  rec.log.push(`M,${t | 0},${av.toFixed(2)},${ah.toFixed(2)},${tilt.toFixed(1)},${yaw.toFixed(1)}`);
+  detect(t);
 }
 
-// رصد مبدئي: بيترسم على خريطتك بس (بنفسجي) ومش بيتبعت للسيرفر لحد ما نظبط الأرقام
-function detect(t, av) {
-  if (Math.abs(av) < SPIKE || t - rec.lastDet < 2000) return;
+// الخبطة: الفرق بين أعلى وأوطى قراءة في آخر 0.4 ثانية، مقارنة بالرعشة العادية في الـ 5 ثواني اللي قبلها
+function detect(t) {
+  if (t - rec.lastDet < 2000) return;
+  const R = rec.recent, n = R.length;
+  let hi = -1e9, lo = 1e9, sq = 0, cnt = 0, tl = 0;
+  for (let i = n - 1; i >= 0; i--) {
+    const s = R[i], age = t - s.t;
+    if (age <= 400) { if (s.av > hi) hi = s.av; if (s.av < lo) lo = s.av; if (s.tilt > tl) tl = s.tilt; }
+    else if (age <= 5400) { sq += s.av * s.av; cnt++; }
+    else break;
+  }
+  if (cnt < 60) return;
+  const ptp = hi - lo, rms = Math.sqrt(sq / cnt);
   const p = posAt(t);
   if (!p || p.kmh < MIN_KMH) return;
+  if (ptp < PTP_BASE + PTP_PER_KMH * p.kmh || ptp < PTP_VS_RMS * rms) return;
   rec.lastDet = t; rec.dets++;
-  rec.log.push(`D,${t | 0},${av.toFixed(2)},${p.lat.toFixed(6)},${p.lng.toFixed(6)},${p.kmh.toFixed(1)}`);
+  const d = { lat: p.lat, lng: p.lng, kmh: Math.round(p.kmh), ptp: +ptp.toFixed(2), rms: +rms.toFixed(2), tilt: Math.round(tl), trip: rec.trip };
+  rec.log.push(`D,${t | 0},${ptp.toFixed(2)},${p.lat.toFixed(6)},${p.lng.toFixed(6)},${p.kmh.toFixed(1)},${rms.toFixed(2)},${Math.round(tl)}`);
   L.circleMarker([p.lat, p.lng], { radius: 7, weight: 3, color: '#a76bff', fill: false })
-    .bindPopup(`<b>رصد بالحساس (تجريبي)</b><br>قوة الخبطة: ${Math.abs(av).toFixed(1)}<br>السرعة: ${Math.round(p.kmh)} كم/س<br><small>مش متسجّل على السيرفر</small>`)
-    .addTo(candLayer);
+    .bindPopup(`<b>رصد بالحساس في رحلتك دي</b><br>القوة ${ptp.toFixed(1)} على ${Math.round(p.kmh)} كم/س`).addTo(candLayer);
   if (navigator.vibrate) navigator.vibrate([30, 40, 30]);
+  handleDetection(d);
+}
+
+// مشتبه ولا مؤكد؟
+function nearest(coll, p, pred = () => true) {
+  let best = null, bd = Infinity;
+  for (const x of coll.values()) { if (!pred(x)) continue; const d = meters(x, p); if (d < bd) { bd = d; best = x; } }
+  return bd <= MERGE_METERS ? best : null;
+}
+async function handleDetection(d) {
+  // 1) فيه مطب معروف هنا؟ يبقى ده تأكيد ليه بالحساس (مرة واحدة في الرحلة)
+  const b = nearest(bumps, d);
+  if (b) { if (!rec.autoDone.has(b.id)) { rec.autoDone.add(b.id); await store.incAuto(b.id); } return; }
+  // 2) فيه مشتبه هنا من رحلة تانية؟ يبقى اتكرر = نعمله مطب
+  const s = nearest(suspects, d, x => !x.promoted && x.trip !== d.trip);
+  if (s) {
+    const id = await store.addBump({ lat: (s.lat + d.lat) / 2, lng: (s.lng + d.lng) / 2, type: 'auto', count: 1, autoHits: 2, source: 'auto', kmh: d.kmh, ptp: Math.max(d.ptp, s.ptp || 0) });
+    rec.autoDone.add(id); await store.promote(s.id);
+    toast('مطب اترصد قبل كده من رحلة تانية — اتأكد ✔', false);
+    return;
+  }
+  // 3) جديد خالص: مشتبه (مش بيظهر للناس لسه)
+  if (!nearest(suspects, d, x => !x.promoted && x.trip === d.trip)) await store.addSuspect(d);
 }
 
 async function startSensors() {
   try {
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-      const r = await DeviceMotionEvent.requestPermission();   // الآيفون بيطلب إذن
-      const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-      if (r !== 'granted' && iOS) { toast('لازم توافق على "Motion" عشان الحساسات تشتغل', false); return; }
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted' && /iPhone|iPad|iPod/.test(navigator.userAgent)) { toast('لازم توافق على "Motion" عشان الحساسات تشتغل', false); return; }
     }
   } catch (e) { console.error(e); toast('الحساسات مش متاحة على الجهاز ده', false); return; }
   window.addEventListener('devicemotion', onMotion);
-  rec.on = true; rec.start = now(); rec.startDate = new Date();
+  rec.on = true; rec.start = now(); rec.startDate = new Date(); rec.trip = rid(); rec.autoDone = new Set();
   rec.log = [`# egybump trip v${VERSION}`, `# start ${rec.startDate.toISOString()}`, `# ua ${navigator.userAgent.replace(/,/g, ' ')}`,
-    '# M,t,av,ah | G,t,lat,lng,acc,kmh,heading | P,t,type,used_t,peak,src | D,t,av,lat,lng,kmh'];
+    '# M,t,av,ah,tilt,yaw | G,t,lat,lng,acc,kmh,heading | P,t,type,used_t,peak,src | D,t,ptp,lat,lng,kmh,rms,tilt'];
   $('btnSensors').style.display = 'none'; $('live').classList.add('on');
   keepAwake(); drawSpark();
-  setTimeout(() => { if (!rec.recent.length) toast('الحساس مش بيبعت قراءات — جرّب تقفل البرنامج وتفتحه تاني', false); }, 3000);
+  setTimeout(() => { if (!rec.recent.length) toast('الحساس مش بيبعت قراءات — اقفل البرنامج وافتحه تاني', false); }, 3000);
 }
 $('btnSensors').onclick = startSensors;
 
-// رسم الإشارة على الهوا (آخر 6 ثواني)
 const cv = $('spark'), cx = cv.getContext('2d');
 function drawSpark() {
   if (!rec.on) return;
   const W = cv.clientWidth, H = cv.clientHeight, dpr = devicePixelRatio || 1;
-  if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; }
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
   cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
   const span = 6000, tN = now(), scale = (H / 2 - 3) / 8, mid = H / 2;
+  const half = (PTP_BASE + PTP_PER_KMH * (me ? me.kmh : 0)) / 2;
   cx.strokeStyle = 'rgba(167,107,255,.45)'; cx.setLineDash([4, 4]); cx.beginPath();
-  for (const s of [SPIKE, -SPIKE]) { cx.moveTo(0, mid - s * scale); cx.lineTo(W, mid - s * scale); }
+  for (const s of [half, -half]) { cx.moveTo(0, mid - s * scale); cx.lineTo(W, mid - s * scale); }
   cx.stroke(); cx.setLineDash([]);
   cx.strokeStyle = '#ffc928'; cx.lineWidth = 1.5; cx.beginPath();
   let started = false;
@@ -369,20 +460,17 @@ function drawSpark() {
   requestAnimationFrame(drawSpark);
 }
 
-// حفظ الرحلة كملف (تقدر تبعته لـ Claude)
 $('btnSave').onclick = async () => {
   const d = rec.startDate || new Date(), pad = n => String(n).padStart(2, '0');
   const name = `egybump-trip-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.csv`;
   const file = new File([rec.log.join('\n')], name, { type: 'text/csv' });
-  try {
-    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
-  } catch (e) { if (e.name === 'AbortError') return; console.error(e); }
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; } }
+  catch (e) { if (e.name === 'AbortError') return; console.error(e); }
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
 
-// ---------- الإضافة + التراجع ----------
+// ---------- الإضافة اليدوي + التراجع ----------
 let lastResult = null, toastTimer = null;
 function toast(msg, canUndo) {
   $('toastMsg').textContent = msg;
@@ -392,7 +480,9 @@ function toast(msg, canUndo) {
 }
 async function addAt(p) {
   try {
-    lastResult = await store.add(p);
+    const near = nearest(bumps, p, b => b.type === p.type || b.type === 'auto');
+    if (near) { await store.incCount(near.id, 1); lastResult = { kind: 'confirm', id: near.id }; }
+    else { const id = await store.addBump({ lat: p.lat, lng: p.lng, type: p.type, count: 1, source: p.source || 'manual', kmh: p.kmh ?? null, ptp: p.ptp ?? null }); lastResult = { kind: 'new', id }; }
     const isNew = lastResult.kind === 'new', hole = p.type === 'hole';
     let msg = isNew ? (hole ? 'اتسجّلت حفرة جديدة ✔' : 'اتسجّل مطب جديد ✔') : (hole ? 'اتأكدت حفرة موجودة قبل كده ✔' : 'اتأكد مطب موجود قبل كده ✔');
     if (p.source === 'manual+sensor') msg += ' (المكان اتظبط بالحساس)';
@@ -406,27 +496,28 @@ async function press(type) {
   if (navigator.vibrate) navigator.vibrate(80);
   const tp = now();
   if (!rec.on) return addAt({ lat: me.lat, lng: me.lng, type, source: 'manual', kmh: Math.round(me.kmh) });
-  // الحساسات شغالة: نستنى ثانية ونص وندوّر على أقوى خبطة حوالين وقت الدوسة
   busy = true; rec.presses++;
   toast('بيحدد مكان ' + TYPES[type] + ' بالظبط…', false);
   await sleep(LOOK_AHEAD);
   let best = null;
   for (const s of rec.recent) if (s.t >= tp - LOOK_BACK && s.t <= tp + LOOK_AHEAD && (!best || Math.abs(s.av) > Math.abs(best.av))) best = s;
-  const useSensor = best && Math.abs(best.av) >= SPIKE * 0.6;
+  const useSensor = best && Math.abs(best.av) >= 2.1;
   const p = posAt(useSensor ? best.t : tp) || me;
   rec.log.push(`P,${tp | 0},${type},${useSensor ? best.t | 0 : ''},${best ? Math.abs(best.av).toFixed(2) : ''},${useSensor ? 'sensor' : 'manual'}`);
   busy = false;
-  addAt({ lat: p.lat, lng: p.lng, type, source: useSensor ? 'manual+sensor' : 'manual', kmh: Math.round(p.kmh || 0) });
+  // لو الحساس كان عامل مشتبه في نفس المكان، الدوسة دي بتأكده
+  const s = nearest(suspects, p, x => !x.promoted); if (s) store.promote(s.id);
+  addAt({ lat: p.lat, lng: p.lng, type, source: useSensor ? 'manual+sensor' : 'manual', kmh: Math.round(p.kmh || 0), ptp: useSensor ? +(Math.abs(best.av) * 2).toFixed(2) : null });
 }
 $('btnBump').onclick = () => press('bump');
 $('btnHole').onclick = () => press('hole');
 $('toastUndo').onclick = async () => {
   if (!lastResult) return;
   const r = lastResult; lastResult = null;
-  try { await store.undo(r); toast('اتلغى ↩', false); } catch (e) { console.error(e); toast('معرفتش ألغيه', false); }
+  try { if (r.kind === 'new') await store.delBump(r.id); else await store.incCount(r.id, -1); toast('اتلغى ↩', false); }
+  catch (e) { console.error(e); toast('معرفتش ألغيه', false); }
 };
 
-// إضافة بالدوس على الخريطة (لما تكون واقف)
 let picked = null;
 map.on('click', e => { picked = { lat: e.latlng.lat, lng: e.latlng.lng }; $('sheet').classList.add('show'); });
 const closeSheet = () => { $('sheet').classList.remove('show'); picked = null; };
@@ -435,7 +526,8 @@ $('shHole').onclick = () => { const p = picked; closeSheet(); if (p) addAt({ ...
 $('shCancel').onclick = closeSheet;
 
 window.addEventListener('beforeunload', e => { if (rec.on && rec.log.length > 50) { e.preventDefault(); e.returnValue = ''; } });
-console.log('رصد المطبات نسخة', VERSION, '— التخزين:', store.name);
+window.__egybump = { VERSION, store: () => store, bumps: () => bumps, suspects: () => suspects, rec };
+console.log('رصد المطبات نسخة', VERSION, '— التخزين:', store.name, store.uid);
 </script>
 </body>
 </html>
