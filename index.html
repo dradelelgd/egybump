@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-/* رصد المطبات — نسخة 1.4 */
+/* رصد المطبات — نسخة 1.5 */
 :root{--asphalt:#1c1f24;--ink:#f4f4f2;--yellow:#ffc928;--red:#e5483b;--orange:#f08a24;--grey:#9aa0a6;--blue:#2f80ed;--purple:#a76bff;--green:#3ccf6e;--ctl:150px;--bar:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--asphalt);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;overflow:hidden}
@@ -63,7 +63,7 @@ header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow)
 <body>
 <header>
   <button id="btnSet" title="الإعدادات">⚙️</button>
-  <h1>رصد المطبات</h1><span class="ver">نسخة 1.4</span>
+  <h1>رصد المطبات</h1><span class="ver">نسخة 1.5</span>
   <div id="status"><div id="stConn"></div><div id="stGps">⏳ بيدوّر على الـ GPS…</div></div>
 </header>
 <div id="map"></div>
@@ -111,7 +111,9 @@ if (!window.L) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr
 </script>
 <script type="module">
 // =====================================================================
-//  رصد المطبات — نسخة 1.4
+//  رصد المطبات — نسخة 1.5
+//  الجديد في 1.5 (من رحلة مصر 11 كم و23 دوسة): المطبات اللي العربية بتعدّيها زحف (20 كم/س أو أقل) بقت تترصد،
+//   والرعشة اللي بتحصل من صباعك وانت بتدوس الزرار مابقتش تتحسب مطب
 //  الجديد في 1.4 (من تحليل رحلة مصر 3 دقايق + رحلة الطايف 63 كم):
 //   - الهدوء المفاجئ قبل الهزة = أقوى دليل على المطب (حد منخفض)
 //   - من غير هدوء: لازم خبطة قوية جداً (حد عالي بيزيد مع السرعة)
@@ -128,12 +130,14 @@ const FIREBASE_CONFIG = {
   appId: "1:74373336687:web:cfa24a104d2af31358479a"
 };
 
-const VERSION = '1.4';
+const VERSION = '1.5';
 const MERGE_METERS = 20;        // أي حاجة في حدود 20 متر = نفس المطب
 const LOCAL_KEY = 'bumps_v1';
 const TYPES = { bump: 'مطب', hole: 'حفرة', auto: 'مطب/حفرة (رصد تلقائي)' };
 // الرصد التلقائي — الأرقام دي متجرّبة على رحلتين: مصر من 22 لـ 8 ، الطايف من 106 لـ 11
 const SLOW_DROP = 18, SLOW_MAX_KMH = 30; // "هدّى": السرعة نزلت 18 كم/س أو أكتر في آخر 15 ثانية ووصلت 30 أو أقل
+const CRAWL_KMH = 20;                    // أو العربية ماشية زحف (20 أو أقل) = نفس الحد المنخفض
+const TAP_IGNORE = 700;                  // بعد ما تدوس الزرار بـ 0.7 ثانية: الرعشة دي من صباعك مش من الطريق
 const PTP_SLOW = 3.3;                    // الحد لو العربية هدّت قبل الهزة
 const PTP_BASE = 7, PTP_PER_KMH = 0.04;  // الحد من غير هدوء: 7 + 0.04 × السرعة (على 80 كم/س = 10.2)
 const PTP_VS_RMS = 5;                    // ولازم تبقى أقوى 5 مرات من الرعشة العادية في الـ 5 ثواني اللي قبلها
@@ -361,7 +365,7 @@ document.addEventListener('click', keepAwake, { once: true });
 
 // ---------- الحساسات ----------
 // av = الخبطة الرأسية ، ah = فرملة/تسارع ، tilt = ميلان العربية (قدام/ورا أو يمين/شمال) ، yaw = لف الدركسيون
-const rec = { on: false, start: 0, log: [], recent: [], g: null, presses: 0, dets: 0, lastDet: -1e9, startDate: null, trip: rid(), autoDone: new Set(), pending: [], ignored: 0 };
+const rec = { on: false, start: 0, log: [], recent: [], g: null, presses: 0, dets: 0, lastDet: -1e9, lastTap: -1e9, startDate: null, trip: rid(), autoDone: new Set(), pending: [], ignored: 0 };
 const candLayer = L.layerGroup().addTo(map);
 let gyro = [0, 0, 0];
 
@@ -393,13 +397,14 @@ function speedDrop(t, kmh) {
 }
 // الحد المطلوب دلوقتي (بيتغير حسب السرعة وهل العربية هدّت)
 function thresholdNow(t, kmh) {
-  const drop = speedDrop(t, kmh), slow = drop >= SLOW_DROP && kmh <= SLOW_MAX_KMH;
+  const drop = speedDrop(t, kmh), slow = (drop >= SLOW_DROP && kmh <= SLOW_MAX_KMH) || kmh <= CRAWL_KMH;
   return { th: slow ? PTP_SLOW : PTP_BASE + PTP_PER_KMH * kmh, slow, drop };
 }
 
 // الخبطة: الفرق بين أعلى وأوطى قراءة في آخر 0.4 ثانية، مقارنة بالرعشة العادية في الـ 5 ثواني اللي قبلها
 function detect(t) {
   if (t - rec.lastDet < DET_COOLDOWN) return;
+  if (t - rec.lastTap < TAP_IGNORE) return;
   const R = rec.recent, n = R.length;
   let hi = -1e9, lo = 1e9, sq = 0, cnt = 0, tl = 0;
   for (let i = n - 1; i >= 0; i--) {
@@ -553,7 +558,7 @@ async function press(type) {
   if (navigator.vibrate) navigator.vibrate(80);
   const tp = now();
   if (!rec.on) return addAt({ lat: me.lat, lng: me.lng, type, source: 'manual', kmh: Math.round(me.kmh) });
-  busy = true; rec.presses++;
+  busy = true; rec.presses++; rec.lastTap = tp;
   toast('بيحدد مكان ' + TYPES[type] + ' بالظبط…', false);
   await sleep(LOOK_AHEAD);
   let best = null;
