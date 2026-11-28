@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-/* رصد المطبات — نسخة 1.5 */
+/* رصد المطبات — نسخة 1.6 */
 :root{--asphalt:#1c1f24;--ink:#f4f4f2;--yellow:#ffc928;--red:#e5483b;--orange:#f08a24;--grey:#9aa0a6;--blue:#2f80ed;--purple:#a76bff;--green:#3ccf6e;--ctl:150px;--bar:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--asphalt);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;overflow:hidden}
@@ -18,7 +18,7 @@ html,body{margin:0;height:100%;background:var(--asphalt);color:var(--ink);font-f
 header{position:absolute;top:0;left:0;right:0;z-index:10;display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(var(--asphalt) 60%,transparent)}
 header h1{font-size:17px;margin:0;font-weight:900;white-space:nowrap}
 header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow);color:#111;border-radius:6px;padding:1px 7px;font-weight:700}
-#btnSet{flex:none;border:0;background:#2a2e35;color:#fff;width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer}
+#btnSet,#btnVoice{flex:none;border:0;background:#2a2e35;color:#fff;width:40px;height:40px;border-radius:10px;font-size:20px;cursor:pointer}
 #status{margin-inline-start:auto;min-width:0;font-size:11px;text-align:left;line-height:1.35;color:#d6d6d6}
 #status b{font-weight:700}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-inline-end:4px;vertical-align:middle}
@@ -38,6 +38,7 @@ header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow)
 #btnHole{background:#ff8f6b}
 .fl{position:absolute;z-index:10;bottom:calc(var(--ctl) + var(--bar) + 14px)}
 #btnLocate{left:12px;width:52px;height:52px;border-radius:50%;border:0;background:#fff;color:#111;font-size:24px;box-shadow:0 2px 8px rgba(0,0,0,.4);cursor:pointer}
+#btnVoice.off{opacity:.55}
 #btnLocate.on{background:var(--blue);color:#fff}
 #legend{right:12px;background:rgba(28,31,36,.92);border-radius:10px;padding:6px 10px;font-size:12px;line-height:1.7}
 #toast{left:12px;right:12px;z-index:20;background:#fff;color:#111;border-radius:12px;padding:12px 14px;display:none;align-items:center;gap:10px;font-weight:700;box-shadow:0 4px 16px rgba(0,0,0,.5)}
@@ -63,7 +64,8 @@ header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow)
 <body>
 <header>
   <button id="btnSet" title="الإعدادات">⚙️</button>
-  <h1>رصد المطبات</h1><span class="ver">نسخة 1.5</span>
+  <button id="btnVoice" title="التنبيه الصوتي">🔊</button>
+  <h1>رصد المطبات</h1><span class="ver">نسخة 1.6</span>
   <div id="status"><div id="stConn"></div><div id="stGps">⏳ بيدوّر على الـ GPS…</div></div>
 </header>
 <div id="map"></div>
@@ -89,6 +91,8 @@ header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow)
     <button id="btnCopyId" class="wide">نسخ الرقم</button></div>
   <div class="box"><b>صلاحيتك:</b> <span id="myRole">…</span></div>
   <div class="box" style="font-size:13px;color:#cfcfcf">نسخة البرنامج: <span id="myVer"></span><br>المراجعين الموثوقين بس يقدروا يشيلوا مطب أو يعلّموه "مش مهم"، ويشوفوا رصد الحساس المشتبه.</div>
+  <div class="box"><b>التنبيه الصوتي:</b> <span id="voiceName">…</span>
+    <button id="btnTestVoice" class="wide">جرّب الصوت</button></div>
   <button id="btnSetClose" class="close">قفل</button>
 </div>
 <div id="sbar">
@@ -111,7 +115,8 @@ if (!window.L) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr
 </script>
 <script type="module">
 // =====================================================================
-//  رصد المطبات — نسخة 1.5
+//  رصد المطبات — نسخة 1.6
+//  الجديد في 1.6: تنبيه صوتي "مطب بعد 100 متر" للمطبات اللي قدامك على نفس طريقك (زرار 🔊 فوق يشغّله ويقفله)
 //  الجديد في 1.5 (من رحلة مصر 11 كم و23 دوسة): المطبات اللي العربية بتعدّيها زحف (20 كم/س أو أقل) بقت تترصد،
 //   والرعشة اللي بتحصل من صباعك وانت بتدوس الزرار مابقتش تتحسب مطب
 //  الجديد في 1.4 (من تحليل رحلة مصر 3 دقايق + رحلة الطايف 63 كم):
@@ -130,7 +135,7 @@ const FIREBASE_CONFIG = {
   appId: "1:74373336687:web:cfa24a104d2af31358479a"
 };
 
-const VERSION = '1.5';
+const VERSION = '1.6';
 const MERGE_METERS = 20;        // أي حاجة في حدود 20 متر = نفس المطب
 const LOCAL_KEY = 'bumps_v1';
 const TYPES = { bump: 'مطب', hole: 'حفرة', auto: 'مطب/حفرة (رصد تلقائي)' };
@@ -302,10 +307,12 @@ map.on('popupopen', e => {
 // ---------- الإعدادات ----------
 $('btnSet').onclick = () => {
   $('myId').textContent = store.uid; $('myVer').textContent = VERSION;
+  $('voiceName').textContent = arVoice ? arVoice.name + ' (' + arVoice.lang + ')' : 'مفيش صوت عربي على الجهاز — هتسمع صفارة بس';
   $('myRole').textContent = store.name === 'local' ? 'وضع تجريبي' : store.trusted ? 'مراجع موثوق ✔' : 'مستخدم عادي';
   $('setSheet').classList.add('show');
 };
 $('btnSetClose').onclick = () => $('setSheet').classList.remove('show');
+$('btnTestVoice').onclick = () => { unlockAudio(); say('مطب بعد 100 متر'); };
 $('btnCopyId').onclick = async () => {
   try { await navigator.clipboard.writeText(store.uid); toast('الرقم اتنسخ ✔', false); }
   catch { const r = document.createRange(); r.selectNodeContents($('myId')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); toast('الرقم متحدد، انسخه يدوي', false); }
@@ -324,7 +331,7 @@ function onPos(pos) {
   const prev = hist[hist.length - 1];
   if (kmh == null && prev && t - prev.t > 500) kmh = meters(prev, { lat: c.latitude, lng: c.longitude }) / ((t - prev.t) / 1000) * 3.6;
   kmh = kmh == null ? 0 : kmh;
-  me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, kmh };
+  me = { lat: c.latitude, lng: c.longitude, acc: c.accuracy, kmh, heading: Number.isFinite(c.heading) && c.heading >= 0 ? c.heading : null };
   hist.push({ t, lat: me.lat, lng: me.lng, kmh });
   while (hist.length && t - hist[0].t > 60000) hist.shift();
   if (rec.on) rec.log.push(`G,${t | 0},${me.lat.toFixed(6)},${me.lng.toFixed(6)},${Math.round(me.acc)},${kmh.toFixed(1)},${c.heading == null ? '' : Math.round(c.heading)}`);
@@ -337,6 +344,7 @@ function onPos(pos) {
   }
   $('stGps').textContent = `📍 دقة ${Math.round(me.acc)} م${me.acc > 40 ? ' ⚠️ ضعيف' : ''} · ${Math.round(kmh)} كم/س`;
   $('btnBump').disabled = $('btnHole').disabled = false;
+  checkAhead();
 }
 function onPosErr(e) { $('stGps').textContent = e.code === 1 ? '❌ لازم تسمح للبرنامج بالموقع' : '❌ الـ GPS مش شغال'; }
 if ('geolocation' in navigator) navigator.geolocation.watchPosition(onPos, onPosErr, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
@@ -491,7 +499,7 @@ async function startSensors() {
   window.addEventListener('devicemotion', onMotion);
   rec.on = true; rec.start = now(); rec.startDate = new Date(); rec.trip = rid(); rec.autoDone = new Set(); rec.pending = []; rec.ignored = 0; rec.dets = 0; rec.presses = 0;
   rec.log = [`# egybump trip v${VERSION}`, `# start ${rec.startDate.toISOString()}`, `# ua ${navigator.userAgent.replace(/,/g, ' ')}`,
-    '# M,t,av,ah,tilt,yaw | G,t,lat,lng,acc,kmh,heading | P,t,type,used_t,peak,src | D,t,ptp,lat,lng,kmh,rms,tilt,drop,why | X,t,ptp,maxtilt,angle,reason'];
+    '# M,t,av,ah,tilt,yaw | G,t,lat,lng,acc,kmh,heading | P,t,type,used_t,peak,src | D,t,ptp,lat,lng,kmh,rms,tilt,drop,why | X,t,ptp,maxtilt,angle,reason | W,t,bump,dist,kmh,n'];
   $('btnSensors').style.display = 'none'; $('live').classList.add('on');
   keepAwake(); drawSpark();
   setTimeout(() => { if (!rec.recent.length) toast('الحساس مش بيبعت قراءات — اقفل البرنامج وافتحه تاني', false); }, 3000);
@@ -531,6 +539,116 @@ $('btnSave').onclick = async () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
 };
+
+// ---------- التنبيه الصوتي (جديد في 1.6) ----------
+// كل ما الـ GPS يتحدث: بندوّر على أقرب مطب قدامك في نفس اتجاهك وعلى نفس الطريق، ونقول "مطب بعد كذا متر"
+const WARN_SEC = 9;          // بننبّه قبل المطب بـ 9 ثواني تقريباً (حسب سرعتك)
+const WARN_MIN_M = 60;       // بس مش أقل من 60 متر
+const WARN_MAX_M = 350;      // ولا أكتر من 350 متر
+const WARN_CONE = 35;        // المطب لازم يبقى قدامك (في حدود 35 درجة من اتجاهك)
+const WARN_SIDE_M = 18;      // وميبعدش عن خط سيرك أكتر من 18 متر (عشان مننبّهش على طريق جنبك)
+const WARN_MIN_KMH = 5;      // واقف أو ماشي على رجلك = مفيش تنبيه
+const WARN_AGAIN_MS = 120000;// نفس المطب مش بيتقال تاني قبل دقيقتين
+const WARN_GROUP_M = 60;     // مطبات ورا بعض في حدود 60 متر = تنبيه واحد "مطبات"
+let voiceOn = true;
+try { voiceOn = localStorage.getItem('voiceOn') !== '0'; } catch {}
+const warned = new Map();
+let arVoice = null, actx = null, audioReady = false;
+function pickVoice() {
+  try {
+    const vs = speechSynthesis.getVoices();
+    arVoice = vs.find(v => /^ar[-_]EG/i.test(v.lang)) || vs.find(v => /^ar[-_]SA/i.test(v.lang)) || vs.find(v => /^ar/i.test(v.lang)) || null;
+  } catch {}
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.onvoiceschanged = pickVoice; }
+function beep(n) {
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === 'suspended') actx.resume();
+    for (let i = 0; i < n; i++) {
+      const o = actx.createOscillator(), g = actx.createGain(), t0 = actx.currentTime + i * 0.22;
+      o.frequency.value = 988; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      o.start(t0); o.stop(t0 + 0.18);
+    }
+  } catch {}
+}
+function say(text) {
+  beep(2);
+  if (!('speechSynthesis' in window)) return;
+  setTimeout(() => {
+    try {
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = arVoice ? arVoice.lang : 'ar-SA'; if (arVoice) u.voice = arVoice;
+      u.rate = 1; u.volume = 1; speechSynthesis.speak(u);
+    } catch (e) { console.error(e); }
+  }, 450);
+}
+// الآيفون مش بيسمح بالصوت غير بعد أول دوسة منك على الشاشة
+function unlockAudio() {
+  if (audioReady) return; audioReady = true;
+  try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch {}
+  try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch {}
+}
+document.addEventListener('click', unlockAudio, { once: true, capture: true });
+document.addEventListener('touchend', unlockAudio, { once: true, capture: true });
+
+function bearing(a, b) {
+  const r = Math.PI / 180, dl = (b.lng - a.lng) * r;
+  const y = Math.sin(dl) * Math.cos(b.lat * r), x = Math.cos(a.lat * r) * Math.sin(b.lat * r) - Math.sin(a.lat * r) * Math.cos(b.lat * r) * Math.cos(dl);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+// اتجاهك: من الـ GPS لو ماشي كويس، أو من آخر 15 متر مشيتهم
+function myHeading() {
+  if (!me) return null;
+  if (me.heading != null && me.kmh >= 10) return me.heading;
+  const last = hist[hist.length - 1];
+  for (let i = hist.length - 2; i >= 0; i--) {
+    const h = hist[i];
+    if (last.t - h.t > 30000) break;
+    if (meters(h, me) >= 15) return bearing(h, me);
+  }
+  return null;
+}
+function aheadOf(p, hd, b) {
+  const d = meters(p, b);
+  if (d < 6) return null;
+  const diff = Math.abs(((bearing(p, b) - hd + 540) % 360) - 180);
+  if (diff > WARN_CONE) return null;
+  if (d * Math.sin(diff * Math.PI / 180) > WARN_SIDE_M) return null;
+  return d;
+}
+function roundDist(d) { return d < 100 ? Math.max(20, Math.round(d / 10) * 10) : Math.round(d / 50) * 50; }
+function checkAhead() {
+  if (!voiceOn || !me || me.kmh < WARN_MIN_KMH) return;
+  const hd = myHeading(); if (hd == null) return;
+  const reach = Math.min(WARN_MAX_M, Math.max(WARN_MIN_M, me.kmh / 3.6 * WARN_SEC)), tN = now();
+  const list = [];
+  for (const b of bumps.values()) {
+    if (b.hidden) continue;
+    const d = aheadOf(me, hd, b);
+    if (d != null && d <= reach) list.push({ b, d });
+  }
+  if (!list.length) return;
+  list.sort((x, y) => x.d - y.d);
+  const first = list[0];
+  const w = warned.get(first.b.id); if (w && tN - w < WARN_AGAIN_MS) return;
+  const group = list.filter(x => x.d - first.d <= WARN_GROUP_M);
+  for (const x of group) warned.set(x.b.id, tN);
+  const holes = group.every(x => x.b.type === 'hole'), many = group.length > 1;
+  const what = holes ? (many ? 'حفر' : 'حفرة') : (many ? 'مطبات' : 'مطب');
+  const txt = `${me.kmh >= 40 ? 'انتبه، ' : ''}${what} بعد ${roundDist(first.d)} متر`;
+  say(txt);
+  if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  toast('🔊 ' + txt, false);
+  if (rec.on) rec.log.push(`W,${tN | 0},${first.b.id},${Math.round(first.d)},${Math.round(me.kmh)},${group.length}`);
+}
+function setVoice(v) {
+  voiceOn = v; try { localStorage.setItem('voiceOn', v ? '1' : '0'); } catch {}
+  $('btnVoice').textContent = v ? '🔊' : '🔇';
+  $('btnVoice').classList.toggle('off', !v);
+}
 
 // ---------- الإضافة اليدوي + التراجع ----------
 let lastResult = null, toastTimer = null;
@@ -587,8 +705,10 @@ $('shBump').onclick = () => { const p = picked; closeSheet(); if (p) addAt({ ...
 $('shHole').onclick = () => { const p = picked; closeSheet(); if (p) addAt({ ...p, type: 'hole', source: 'map' }); };
 $('shCancel').onclick = closeSheet;
 
+$('btnVoice').onclick = () => { unlockAudio(); setVoice(!voiceOn); if (voiceOn) say('التنبيه الصوتي شغال'); else toast('التنبيه الصوتي اتقفل', false); };
+setVoice(voiceOn);
 window.addEventListener('beforeunload', e => { if (rec.on && rec.log.length > 50) { e.preventDefault(); e.returnValue = ''; } });
-window.__egybump = { VERSION, store: () => store, bumps: () => bumps, suspects: () => suspects, rec };
+window.__egybump = { VERSION, store: () => store, bumps: () => bumps, suspects: () => suspects, rec, warned };
 console.log('رصد المطبات نسخة', VERSION, '— التخزين:', store.name, store.uid);
 if (IN_APP) toast('انت فاتح البرنامج من جوه فيسبوك/إنستجرام — الحساسات هنا ممكن تقصّ الهزات. افتح اللينك من Safari أو Chrome', false);
 </script>
