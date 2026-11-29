@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-/* رصد المطبات — نسخة 1.6 */
+/* رصد المطبات — نسخة 1.7 */
 :root{--asphalt:#1c1f24;--ink:#f4f4f2;--yellow:#ffc928;--red:#e5483b;--orange:#f08a24;--grey:#9aa0a6;--blue:#2f80ed;--purple:#a76bff;--green:#3ccf6e;--ctl:150px;--bar:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--asphalt);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;overflow:hidden}
@@ -65,7 +65,7 @@ header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow)
 <header>
   <button id="btnSet" title="الإعدادات">⚙️</button>
   <button id="btnVoice" title="التنبيه الصوتي">🔊</button>
-  <h1>رصد المطبات</h1><span class="ver">نسخة 1.6</span>
+  <h1>رصد المطبات</h1><span class="ver">نسخة 1.7</span>
   <div id="status"><div id="stConn"></div><div id="stGps">⏳ بيدوّر على الـ GPS…</div></div>
 </header>
 <div id="map"></div>
@@ -115,7 +115,8 @@ if (!window.L) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr
 </script>
 <script type="module">
 // =====================================================================
-//  رصد المطبات — نسخة 1.6
+//  رصد المطبات — نسخة 1.7
+//  الجديد في 1.7: لما يكون فيه مطبين قريبين، التنبيه على التاني مابقاش يتأخر لحد ما تعدّي الأول
 //  الجديد في 1.6: تنبيه صوتي "مطب بعد 100 متر" للمطبات اللي قدامك على نفس طريقك (زرار 🔊 فوق يشغّله ويقفله)
 //  الجديد في 1.5 (من رحلة مصر 11 كم و23 دوسة): المطبات اللي العربية بتعدّيها زحف (20 كم/س أو أقل) بقت تترصد،
 //   والرعشة اللي بتحصل من صباعك وانت بتدوس الزرار مابقتش تتحسب مطب
@@ -135,7 +136,7 @@ const FIREBASE_CONFIG = {
   appId: "1:74373336687:web:cfa24a104d2af31358479a"
 };
 
-const VERSION = '1.6';
+const VERSION = '1.7';
 const MERGE_METERS = 20;        // أي حاجة في حدود 20 متر = نفس المطب
 const LOCAL_KEY = 'bumps_v1';
 const TYPES = { bump: 'مطب', hole: 'حفرة', auto: 'مطب/حفرة (رصد تلقائي)' };
@@ -553,6 +554,7 @@ const WARN_GROUP_M = 60;     // مطبات ورا بعض في حدود 60 متر
 let voiceOn = true;
 try { voiceOn = localStorage.getItem('voiceOn') !== '0'; } catch {}
 const warned = new Map();
+let lastSaid = -1e9;
 let arVoice = null, actx = null, audioReady = false;
 function pickVoice() {
   try {
@@ -632,14 +634,16 @@ function checkAhead() {
   }
   if (!list.length) return;
   list.sort((x, y) => x.d - y.d);
-  const first = list[0];
-  const w = warned.get(first.b.id); if (w && tN - w < WARN_AGAIN_MS) return;
-  const group = list.filter(x => x.d - first.d <= WARN_GROUP_M);
+  // 1.7: المطب اللي اتقال عليه خلاص مايمنعش التنبيه على اللي بعده
+  const fresh = x => { const w = warned.get(x.b.id); return !w || tN - w >= WARN_AGAIN_MS; };
+  const first = list.find(fresh); if (!first) return;
+  if (tN - lastSaid < 4000) return;   // لسه قايل تنبيه من ثانيتين: نستنى لما يخلص الكلام
+  const group = list.filter(x => fresh(x) && x.d >= first.d && x.d - first.d <= WARN_GROUP_M);
   for (const x of group) warned.set(x.b.id, tN);
   const holes = group.every(x => x.b.type === 'hole'), many = group.length > 1;
   const what = holes ? (many ? 'حفر' : 'حفرة') : (many ? 'مطبات' : 'مطب');
   const txt = `${me.kmh >= 40 ? 'انتبه، ' : ''}${what} بعد ${roundDist(first.d)} متر`;
-  say(txt);
+  say(txt); lastSaid = tN;
   if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
   toast('🔊 ' + txt, false);
   if (rec.on) rec.log.push(`W,${tN | 0},${first.b.id},${Math.round(first.d)},${Math.round(me.kmh)},${group.length}`);
