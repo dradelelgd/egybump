@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
-/* رصد المطبات — نسخة 1.9 */
+/* رصد المطبات — نسخة 1.9.1 */
 :root{--asphalt:#1c1f24;--ink:#f4f4f2;--yellow:#ffc928;--red:#e5483b;--orange:#f08a24;--grey:#9aa0a6;--blue:#2f80ed;--purple:#a76bff;--green:#3ccf6e;--ctl:150px;--bar:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--asphalt);color:var(--ink);font-family:Cairo,Tahoma,sans-serif;overflow:hidden}
@@ -66,7 +66,7 @@ header .ver{white-space:nowrap;flex:none;font-size:12px;background:var(--yellow)
 <header>
   <button id="btnSet" title="الإعدادات">⚙️</button>
   <button id="btnVoice" title="التنبيه الصوتي">🔊</button>
-  <h1>رصد المطبات</h1><span class="ver">نسخة 1.9</span>
+  <h1>رصد المطبات</h1><span class="ver">نسخة 1.9.1</span>
   <div id="status"><div id="stConn"></div><div id="stGps">⏳ بيدوّر على الـ GPS…</div></div>
 </header>
 <div id="map"></div>
@@ -136,7 +136,9 @@ if (!window.L) document.write('<link rel="stylesheet" href="https://cdn.jsdelivr
 </script>
 <script type="module">
 // =====================================================================
-//  رصد المطبات — نسخة 1.9
+//  رصد المطبات — نسخة 1.9.1
+//  الجديد في 1.9.1: لو السيرفر رفض حاجة بيكتب السبب بالظبط (كود الخطأ) على الشاشة وفي ملف الرحلة
+//   + البرنامج بقى يشتغل عادي لو مفتوح في أكتر من تاب (قبل كده التاب التاني ماكانش يقدر يرفع)
 //  الجديد في 1.9:
 //   - زرار "إنهاء الرحلة" بدل "حفظ الرحلة": بيرفع آخر جزء ويستنى السيرفر يأكد
 //   - علامة ☁️ طول الرحلة بتتحدث بس لما السيرفر يأكد الاستلام (أو ⏳ لو النت فاصل)
@@ -167,7 +169,7 @@ const FIREBASE_CONFIG = {
   appId: "1:74373336687:web:cfa24a104d2af31358479a"
 };
 
-const VERSION = '1.9';
+const VERSION = '1.9.1';
 const MERGE_METERS = 20;        // أي حاجة في حدود 20 متر = نفس المطب
 const LOCAL_KEY = 'bumps_v1';
 const TYPES = { bump: 'مطب', hole: 'حفرة', auto: 'مطب/حفرة (رصد تلقائي)' };
@@ -245,7 +247,7 @@ async function makeFirebaseStore(cfg) {
   const app = initializeApp(cfg), auth = A.getAuth(app);
   // 1.9: الحاجات اللي مااترفعتش (النت فاصل) بتتحفظ على الموبايل وتترفع أول ما البرنامج يتفتح تاني
   let db;
-  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentSingleTabManager() }) }); }
+  try { db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) }); }
   catch (e) { console.warn(e); db = fs.getFirestore(app); }
   // دخول مجهول أوتوماتيك: كل جهاز بياخد رقم خاص بيه من غير أي تسجيل
   const user = await new Promise((res, rej) => {
@@ -554,7 +556,7 @@ async function startSensors() {
   rec.on = true; rec.lastMove = now(); rec.ended = false; rec.start = now(); rec.startDate = new Date(); rec.trip = rid(); rec.autoDone = new Set(); rec.detList = []; rec.pressList = []; rec.handledList = []; rec.pending = []; rec.ignored = 0; rec.dets = 0; rec.presses = 0;
   rec.log = [`# egybump trip v${VERSION}`, `# start ${rec.startDate.toISOString()}`, `# ua ${navigator.userAgent.replace(/,/g, ' ')}`,
     '# M,t,av,ah,tilt,yaw | G,t,lat,lng,acc,kmh,heading | P,t,type,used_t,peak,src | D,t,ptp,lat,lng,kmh,rms,tilt,drop,why | X,t,ptp,maxtilt,angle,reason | W,t,bump,dist,kmh,n | H,t,bump,hit | N,t,bump,misses_before'];
-  up.id = null; up.seq = 0; up.sent = 0; up.total = 0; up.acked = 0; up.lastAck = null; up.failed = 0; up.pend = []; updBadge();
+  up.id = null; up.seq = 0; up.sent = 0; up.total = 0; up.acked = 0; up.lastAck = null; up.failed = 0; up.pend = []; up.errs = []; updBadge();
   $('btnSensors').style.display = 'none'; $('live').classList.add('on');
   keepAwake(); drawSpark();
   setTimeout(() => { if (!rec.recent.length) toast('الحساس مش بيبعت قراءات — اقفل البرنامج وافتحه تاني', false); }, 3000);
@@ -597,7 +599,7 @@ function checkPasses() {
 // ---------- رفع الرحلة تلقائي (جديد في 1.8) ----------
 const UP_EVERY = 60000, UP_MAX_LINES = 15000;
 const AUTO_END_MS = 10 * 60000;   // العربية واقفة 10 دقايق = الرحلة خلصت
-const up = { id: null, seq: 0, sent: 0, total: 0, timer: null, acked: 0, lastAck: null, failed: 0, pend: [] };
+const up = { id: null, seq: 0, sent: 0, total: 0, timer: null, acked: 0, lastAck: null, failed: 0, pend: [], errs: [] };
 let uploadOK = null;
 try { const v = localStorage.getItem('uploadOK'); uploadOK = v === null ? null : v === '1'; } catch {}
 const hhmm = d => d.toLocaleTimeString('ar-EG', { hour: 'numeric', minute: '2-digit' });
@@ -641,9 +643,10 @@ function tripName() {
   return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}-${String(store.uid).slice(0, 6)}-${rec.trip}`;
 }
 // كل كتابة للسيرفر: لما يرد = اترفعت فعلاً
-function track(pr, isChunk) {
+function track(pr, isChunk, what = isChunk ? 'chunk' : 'meta') {
   const p = pr.then(() => { if (isChunk) up.acked++; up.lastAck = Date.now(); updUp(); },
-                    e => { console.error(e); up.failed++; updUp(); });
+                    e => { console.error(e); up.failed++; const c = (e && (e.code || e.name)) || 'unknown';
+                      up.errs.push(c); rec.log.push(`F,${now() | 0},${what},${c},${String(e && e.message || '').replace(/[,\n]/g, ' ').slice(0, 200)}`); updUp(); });
   up.pend.push(p);
   return p;
 }
@@ -654,7 +657,7 @@ async function flushTrip(final) {
   try {
     if (!up.id) {
       up.id = tripName(); up.sent = 4;
-      track(store.tripStart(up.id, { header: rec.log.slice(0, 4).join('\n'), start: (rec.startDate || new Date()).toISOString(), ver: VERSION }), false);
+      track(store.tripStart(up.id, { header: rec.log.slice(0, 4).join('\n'), start: (rec.startDate || new Date()).toISOString(), ver: VERSION }), false, 'start');
     }
     while (up.sent < rec.log.length) {
       const to = Math.min(rec.log.length, up.sent + UP_MAX_LINES);
@@ -707,8 +710,11 @@ async function endTrip(auto) {
     showEnd('✔ الرحلة اترفعت كاملة', `${mins} دقيقة — السيرفر استلم ${up.acked} جزء من ${up.seq}.`, false);
     setTimeout(() => $('endSheet').classList.remove('show'), 5000);
   } else if (up.failed) {
-    showEnd('⚠️ السيرفر رفض جزء من الرحلة', 'احفظ الرحلة كملف من الإعدادات ⚙️ وابعتها.', false);
-    setTimeout(() => $('endSheet').classList.remove('show'), 8000);
+    const codes = [...new Set(up.errs)].join('، ');
+    const why = up.errs.some(c => /resource-exhausted/.test(c)) ? 'الحصة المجانية بتاعة السيرفر النهارده خلصت.'
+      : up.errs.some(c => /permission-denied/.test(c)) ? 'قواعد الحماية رفضت الكتابة.' : '';
+    showEnd('⚠️ السيرفر رفض جزء من الرحلة', `${why} السبب: <b dir="ltr">${esc(codes)}</b><br>صوّر الرسالة دي، واحفظ الرحلة كملف من الإعدادات ⚙️ وابعتها.`, false);
+    setTimeout(() => $('endSheet').classList.remove('show'), 20000);
   } else {
     showEnd('⏳ النت ضعيف', `السيرفر استلم ${up.acked} من ${up.seq} جزء. الباقي محفوظ على الموبايل وهيترفع لوحده أول ما النت يرجع، حتى لو قفلت البرنامج وفتحته تاني.`, false);
     setTimeout(() => $('endSheet').classList.remove('show'), 8000);
